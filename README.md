@@ -163,6 +163,13 @@ happens inside. Adding a second provider does not change anything callers see.
 about ten fields; this code declares `content` and `usage`. Jackson drops the
 rest, so the provider can add fields without breaking the gateway.
 
+**The answer is found by type, not by position.** A provider response can carry
+several content blocks, and the first one is not necessarily the answer — newer
+models return a thinking block ahead of the text. Taking `content[0]` returned
+null silently once the model changed. The client now selects the first block
+whose `type` is `"text"`, and throws a 502 if there isn't one. Silent null is
+worse than a failure, because nothing alerts you.
+
 **Provider error text is never passed through.** Upstream messages can carry
 internal detail. Callers get this service's wording only.
 
@@ -219,7 +226,7 @@ These are deliberate, not oversights.
 ./gradlew test
 ```
 
-Ten tests, no secrets and no network access required.
+Twelve tests, no secrets and no network access required.
 
 - `RateLimiterTest` — limit enforcement, per-key isolation, and window reset via
   a controllable clock.
@@ -229,6 +236,10 @@ Ten tests, no secrets and no network access required.
   because timing is unreliable in tests.
 - `UsageTrackerTest` — cost arithmetic checked against numbers verifiable by
   hand, and per-key isolation.
+- `AnthropicClientTest` — runs the client against a throwaway local HTTP server
+  on a random port, so the exact provider response can be controlled. Covers a
+  response whose first content block is a thinking block, and a response with no
+  text block at all.
 
 ## Stack
 

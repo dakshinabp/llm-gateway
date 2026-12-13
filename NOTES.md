@@ -263,3 +263,28 @@ questions, wrong for anything creative. Real gateways make it opt-in per request
 - Same in-memory limitation as the rate limiter, for the same reason.
 - Cache hits aren't counted anywhere. Hit rate is the number you'd actually want
   to show someone.
+
+## Dec 13, 2026 — the thinking-block bug
+
+The Anthropic key expired Dec 5 and the live demo was down. Replacing it
+surfaced a second, worse problem.
+
+`claude-sonnet-5` now returns two content blocks: a thinking block first, then
+the text. The client did `content().get(0).text()` — took the first block
+unconditionally. The thinking block has no `text` field, so the gateway returned
+`{"response": null}` for every request. The service stayed up, the health check
+still passed, and nothing failed loudly.
+
+Fix: select the first block whose `type` is `"text"`, throw a 502 if there isn't
+one. Three lines, because `ContentBlock` already declared a `type` field that
+had never been used.
+
+Two things this confirmed:
+
+- A provider can change its response shape without warning. Depending on
+  position rather than on an explicit type was the mistake.
+- Silent null is worse than an error. An error gets noticed.
+
+Added `AnthropicClientTest`, which runs the client against a throwaway local HTTP
+server so the provider's response can be controlled exactly. The configurable
+base URL added in session 3 for failure injection is what made that possible.
