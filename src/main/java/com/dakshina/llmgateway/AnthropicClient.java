@@ -84,16 +84,22 @@ public class AnthropicClient {
             throw new DownstreamException(HttpStatus.GATEWAY_TIMEOUT,
                     "model provider did not respond in time", true);
         }
-
         if (response == null || response.content() == null || response.content().isEmpty()) {
             throw new DownstreamException(HttpStatus.BAD_GATEWAY,
                     "model provider returned an empty response", false);
         }
 
+        String text = response.content().stream()
+                .filter(block -> "text".equals(block.type()))
+                .findFirst()
+                .map(AnthropicResponse.ContentBlock::text)
+                .orElseThrow(() -> new DownstreamException(HttpStatus.BAD_GATEWAY,
+                        "model provider returned no text content", false));
+
         AnthropicResponse.Usage usage = response.usage();
 
         return new CompletionResult(
-                response.content().get(0).text(),
+                text,
                 usage == null ? 0 : usage.inputTokens(),
                 usage == null ? 0 : usage.outputTokens());
     }
